@@ -1176,6 +1176,43 @@ u32 xnu_route(long n) {  // -1: Darling's syscall()
 }
 }  // namespace
 
+// x86sim#264: X86SIM_A64_SYSCALLS=1 logs every raw svc #0x80 call (the line above is only the first of each number)
+// with its arguments and what it answered, so a check whose answer differs from a device's shows: a Unity player's
+// sysctl / getppid / access / lstat64 / statfs chain after a tap. A path's string and sysctl's MIB are read with
+// process_vm_readv, so the log itself never faults.
+static bool guest_bytes(u64 p, void *buf, size_t n) {
+    iovec l{buf, n}, r{(void *)p, n};
+    return p && process_vm_readv(getpid(), &l, 1, &r, 1, 0) == (ssize_t)n;
+}
+static std::string guest_cstr(u64 p) {
+    std::string s;
+    for (size_t k = 0; k < 256; k++) {
+        char c;
+        if (!guest_bytes(p + k, &c, 1)) return s.empty() ? "<unreadable>" : "\"" + s + "\"<unreadable after>";
+        if (!c) return "\"" + s + "\"";
+        s += c;
+    }
+    return "\"" + s + "...\"";
+}
+static std::string xnu_args_detail(long n, const u64 *a) {
+    switch (n) {
+    case 5: case 33: case 157: case 188: case 190: case 338: case 340: case 345:  // open access statfs stat lstat stat64 lstat64 statfs64
+        return " path=" + guest_cstr(a[0]);
+    case 274:  // sysctlbyname(name, namelen, ...)
+        return " name=" + guest_cstr(a[0]);
+    case 202: {  // __sysctl(mib, namelen, ...)
+        int mib[12];
+        const size_t cnt = a[1] < 12 ? a[1] : 12;
+        if (!cnt || !guest_bytes(a[0], mib, cnt * sizeof(int))) return " mib=<unreadable>";
+        std::string s = " mib=";
+        for (size_t k = 0; k < cnt; k++) s += (k ? "." : "") + std::to_string(mib[k]);
+        return s;
+    }
+    default:
+        return "";
+    }
+}
+
 void h_xnu_syscall(GuestThread &t, u32) {
     const u64 pc = t.jit->GetPC();
     long n = (long)t.x(16);
@@ -1201,6 +1238,9 @@ void h_xnu_syscall(GuestThread &t, u32) {
             logf("xnu syscall %#lx (svc #0x80 at %#lx %s): no such call, %s", (unsigned long)n, (unsigned long)(pc - 4),
                  where(pc - 4).c_str(), mach ? "KERN_INVALID_ARGUMENT" : "ENOSYS");
     }
+    static const bool trace_all = getenv("X86SIM_A64_SYSCALLS") != nullptr;
+    const std::string detail = trace_all && !mach ? xnu_args_detail(n, a) : std::string();
+    const u64 lr = t.x(30);
     // the registers a raw svc leaves alone (the thunk handlers and the native call may change them): x1-x15, x17, d0-d7
     u64 keep[18];
     for (int k = 1; k < 18; k++) keep[k] = t.x(k);
@@ -1247,6 +1287,14 @@ void h_xnu_syscall(GuestThread &t, u32) {
     t.set_x(0, e ? (u64)e : r0);
     t.set_x(1, e ? 0 : r1);  // x1: a BSD call's second result (pipe; 0 otherwise and on error), a Mach trap's as it was
     if (!mach) t.jit->SetPstate(e ? nzcv | 0x20000000u : nzcv & ~0x20000000u);  // C: error
+    if (trace_all) {
+        char res[48];
+        if (e) snprintf(res, sizeof res, "-1 errno %d", e);
+        else snprintf(res, sizeof res, "%#lx", (unsigned long)r0);
+        logf("xnu syscall %ld%s(%#lx, %#lx, %#lx, %#lx, %#lx, %#lx)%s = %s (lr %#lx %s)", n, mach ? " (Mach trap)" : "",
+             (unsigned long)a[0], (unsigned long)a[1], (unsigned long)a[2], (unsigned long)a[3], (unsigned long)a[4],
+             (unsigned long)a[5], detail.c_str(), res, (unsigned long)lr, where(lr).c_str());
+    }
 }
 
 // Special handlers that don't use g_thunks[i].native (everything else does)
