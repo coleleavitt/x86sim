@@ -14,7 +14,8 @@ const MIN: &str = "com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.s
 // A64_JOBS=slim drops usernotificationsd (~400-450 MB RSS under the JIT); home + one app does not need it. It keeps
 // sleepd (~20-45 MB RSS measured 2026-11-25): without it SpringBoard retried its lookup without pause, ~0.6 core of
 // SpringBoard + ~0.35 of darlingserver at rest on the home screen (with it: 0.02 + 0.01). A64_SLIM=1 (default)
-// parks Spotlight / WidgetRenderer before dyld (X86SIM_A64_SLIM_PARK). Without cloudd+diagnosticd
+// parks Spotlight / the widget renderers before dyld (X86SIM_A64_SLIM_PARK; on iOS not WidgetRenderer_Activities, see
+// boot/mod.rs parked_renderers). Without cloudd+diagnosticd
 // in the job set, securityd busy-retries those Mach lookups (~1.9 cores idle). Those two stay
 // runnable (not parked): a parked MachServices daemon accepts the lookup then hangs clients forever.
 // nsurlsessiond: without it cloudd busy-retries getActiveSessionIdentifiers (~70% of a core + huge log).
@@ -197,7 +198,8 @@ const MIN: &str = "com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.s
 // ran its intent's perform() ("There was a problem running the shortcut", or nothing at all).
 // ClockAngel (iOS; angel, on demand, as in Apple's simulator): the alarm and timer alert UI, which liveactivitiesd names
 // as an alarm's content source. Without it an AlarmKit alarm reached "alerting" and its notification was delivered, but
-// no alert appeared.
+// no alert appeared. SpringBoard asks it for the alert once WidgetRenderer_Activities has drawn the alarm's system
+// aperture element, so that renderer is not parked on iOS (boot/mod.rs parked_renderers).
 const UI: &str = "com.apple.installcoordinationd com.apple.mobiletimerd com.apple.backboardd com.apple.SpringBoard
     com.apple.sleepd com.apple.TextInput.kbd com.apple.FileCoordination com.apple.usernotificationsd
     com.apple.InputUI com.apple.assistantd com.apple.assetsd com.apple.geod com.apple.navd com.apple.Maps.mapssyncd

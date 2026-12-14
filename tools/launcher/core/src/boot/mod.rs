@@ -198,15 +198,16 @@ impl Cfg {
 
     /// Park path substrings before dyld. Never park MachServices daemons:
     /// clients would block forever on an unanswered port.
-    fn set_slim_park(&mut self, f: &jobs::Features) {
+    fn set_slim_park(&mut self, f: &jobs::Features, platform: &str) {
         let key = "X86SIM_A64_SLIM_PARK";
         let mut list = self.var(key);
         // A list given to the boot wins, an empty one too (park nothing), as arm64host now reads it
         if !self.is_set(key) && self.or("A64_SLIM", "1") == "1" && self.or("A64_JOBS", "std") != "full" {
-            let base = if self.is_set("A64_PARK") { self.var("A64_PARK") } else { "WidgetRenderer".into() };
+            let base = if self.is_set("A64_PARK") { self.var("A64_PARK") } else { parked_renderers(platform).into() };
             let extra = self.var("A64_PARK_EXTRA");
+            // a feature's unpark entry takes every entry it is part of (the widgets feature's "WidgetRenderer": each renderer)
             list = base.split(',').chain(extra.split(',')).chain(f.park.iter().map(String::as_str))
-                .filter(|p| !p.is_empty() && !f.unpark.iter().any(|u| u == p)).collect::<Vec<_>>().join(",");
+                .filter(|p| !p.is_empty() && !f.unpark.iter().any(|u| p.contains(u.as_str()))).collect::<Vec<_>>().join(",");
         }
         // An explicit empty value opts out of the legacy shared file, too.
         self.set(key, list);
@@ -220,6 +221,19 @@ impl Cfg {
 
     fn pairs(&self) -> Vec<(String, String)> {
         self.env.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+    }
+}
+
+/// The widget renderers a boot parks unless the widgets feature is on (arm64host matches each entry anywhere in an
+/// executable's path). On iOS every one but WidgetRenderer_Activities, which SpringBoard starts only when a Live Activity
+/// is shown, so it costs nothing until then (~30 MB PSS while one is): an AlarmKit alarm going off is one, and SpringBoard
+/// shows ClockAngel's alert only once that renderer has drawn the alarm's system aperture element. Parked, it never got
+/// past dyld, FrontBoard's launch watchdog killed it after 30 s and no alert appeared. Elsewhere every renderer.
+fn parked_renderers(platform: &str) -> &'static str {
+    if platform == "ios" {
+        "WidgetRenderer_Default,WidgetRenderer_Snapshots,WidgetRenderer_StandBy,WidgetRenderer_WatchFaces,WidgetRenderer_CarPlay"
+    } else {
+        "WidgetRenderer"
     }
 }
 
@@ -773,7 +787,7 @@ impl Boot {
         jobs.extend(extra.iter().cloned());
         // mksimdevice passes the JIT flags to Bootstrap.Child as well as sim.env.
         // Compute this before writing either, and give jetsam the same list.
-        self.cfg.set_slim_park(&f);
+        self.cfg.set_slim_park(&f, self.platform);
         // An arm64host older than this boot takes an empty list for none and reads the shared file a boot before this
         // one wrote, so a phone that parks nothing (A64_SLIM=0, A64_JOBS=full, an empty X86SIM_A64_SLIM_PARK) would
         // park that list. As before, such a boot removes the file.
@@ -1585,24 +1599,30 @@ mod tests {
         let f = jobs::Features { park: vec!["Spotlight.app".into()], unpark: vec!["WidgetRenderer".into()], ..Default::default() };
         let mut lean = cfg();
         lean.set("A64_PARK_EXTRA", "Extra,");
-        lean.set_slim_park(&f);
+        lean.set_slim_park(&f, "ios");
         for (k, v) in [("A64_SLIM", "0"), ("A64_JOBS", "full")] {
             let mut other = cfg();
             other.set(k, v);
-            other.set_slim_park(&f);
+            other.set_slim_park(&f, "ios");
             assert_eq!(other.env[key], "");
         }
         assert_eq!(lean.env[key], "Extra,Spotlight.app");
         let mut standard = cfg();
-        standard.set_slim_park(&jobs::Features::default());
+        standard.set_slim_park(&jobs::Features::default(), "watchos");
         assert_eq!(standard.env[key], "WidgetRenderer");
+        // iOS: every renderer but the Live Activities one (an AlarmKit alarm's alert waits for it)
+        let mut ios = cfg();
+        ios.set_slim_park(&jobs::Features::default(), "ios");
+        let parks = |exe: &str| ios.env[key].split(',').any(|p| exe.contains(p));
+        assert!(parks("/Applications/WidgetRenderer_Default.app/WidgetRenderer_Default"));
+        assert!(!parks("/Applications/WidgetRenderer_Activities.app/WidgetRenderer_Activities"));
         let mut explicit = cfg();
         explicit.set(key, "Manual");
-        explicit.set_slim_park(&f);
+        explicit.set_slim_park(&f, "ios");
         assert_eq!(explicit.env[key], "Manual");
         let mut none = cfg();
         none.set(key, "");
-        none.set_slim_park(&f);
+        none.set_slim_park(&f, "ios");
         assert_eq!(none.env[key], "");
     }
 
