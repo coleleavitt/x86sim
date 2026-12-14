@@ -171,6 +171,27 @@ flags and mount, sysctl's value (kern.proc's `p_flag` with `P_TRACED`, `e_ppid`)
 shared_region_check_np's address, readlink's target, csops' flags. A run-time setting: the app keeps the shared
 pre-translated image. `X86SIM_A64_SYSCALL_LOG` in a program's environment does the same.
 
+## SwiftUI drawing that comes out blank
+
+RenderBox draws SwiftUI's `Canvas`, `drawingGroup()`, `ImageRenderer` and most effects. Three messages point at the
+simulator (os_log: `x86sim logs BUNDLEID --relaunch`; stderr: `x86sim launch --console BUNDLEID`):
+
+- `image provider 0x… timed out while waiting for phase 6` (os_log): RenderBox stopped waiting for the GPU, and an
+  `ImageRenderer` image came back transparent or with parts missing. libarm64jit raises that deadline from 2 s to 30 s
+  (WORKAROUNDS.md, `X86SIM_A64_RB_TIMEOUT_MS`), so here the patch is off or the GPU work took longer still.
+- `building pipeline <name> took N seconds` (os_log): RenderBox built a pipeline with a cold Metal cache (an app's
+  first launch after an install); the first frames wait for it.
+- `simshim: Metal render pipeline refused …` (stderr): the Metal compiler or the translator refused a pipeline, and its
+  draws are missing; [METAL.md](METAL.md) tells how to replay one from `var/metal/failed/`.
+
+Without them, look at the app. Two SwiftUI patterns draw nothing by SwiftUI's own rules:
+
+- A `Canvas` whose closure reads a `@State` value that `onAppear` writes and the body never reads keeps drawing the
+  first value: the change does not run a body that did not read it, and the closure holds the copy from the body's last
+  run. Read the value in the body.
+- `.task` or `.onAppear` on a `Group` with no content yet (`Group { if let image { … } }`): a group's modifiers go on
+  each of its children, so with none they never run.
+
 ## Memory: resident zero pages
 
 A phone's real memory is its cgroup (`memory.stat` of its `x86sim-<pid>.scope`), not summed RSS or PSS.
