@@ -95,7 +95,11 @@
     {"id": "camera", "title": "Camera", "default": false,
      "desc": "A back and a front camera for apps, showing an image, a video or the host's webcam (x86sim camera set or webcam, which turns this on). Off: no camera, as in Apple's simulator.",
      "tech": "host/simcam (libsimcam.dylib), which libsimshim loads into third-party apps that load CMCapture, and the boot's frame server, a host process (x86sim ctl simcam: idle until a capture session runs, 3 MB PSS measured; then ffmpeg on the source set in <device>/camera.json; docs/protocols/CAMERA.md). Off: neither, and apps find no capture device, as in Apple's simulator.",
-     "cost_mb": 3, "when": "boot"}
+     "cost_mb": 3, "when": "boot"},
+    {"id": "nfc", "title": "NFC", "default": false,
+     "desc": "NFC tag reading for apps, with virtual tags (x86sim nfc on, then x86sim nfc tap). Off: no NFC, as in Apple's simulator (readingAvailable false).",
+     "tech": "libsimshim (simshim_nfc.c) fills in the simulator's stub CoreNFC in third-party apps: reader sessions begin, and a tag from <device>/data/x86sim-nfc/tap.json is delivered, connected to, read and written (docs/protocols/NFC.md). No process of its own; iOS only. Off: readingAvailable is false and no session begins, as in Apple's simulator.",
+     "when": "use"}
   ],
   "presets": {
     "full": {},

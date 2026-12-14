@@ -5,7 +5,7 @@
 //! Lines are kept in a bounded buffer, newest last.
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Seek, SeekFrom};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, UNIX_EPOCH};
 
 #[derive(Clone, Debug)]
@@ -70,6 +70,33 @@ pub(crate) fn complete_lines<'a>(tail: &mut Vec<u8>, chunk: &'a [u8]) -> std::bo
     };
     tail.extend_from_slice(rest);
     complete
+}
+
+/// A JSON-lines log that a phone's guest code appends to (x86sim bluetooth log, x86sim nfc log): `out` gets its whole
+/// lines, and with `follow` the lines added after (read every 200 ms until the process is stopped); a file that shrank
+/// (cleared, or started over at its size cap) is read from its start again. False when the file does not exist (and
+/// `follow` is off).
+pub fn read_appended(path: &Path, follow: bool, mut out: impl FnMut(&[u8]) -> std::io::Result<()>) -> std::io::Result<bool> {
+    let (mut pos, mut tail) = (0u64, Vec::new());
+    loop {
+        match std::fs::File::open(path) {
+            Ok(mut f) => {
+                if f.metadata()?.len() < pos {
+                    (pos, tail) = (0, Vec::new());
+                }
+                f.seek(SeekFrom::Start(pos))?;
+                let mut chunk = Vec::new();
+                pos += f.read_to_end(&mut chunk)? as u64;
+                out(&complete_lines(&mut tail, &chunk))?;
+            }
+            Err(_) if !follow => return Ok(false),
+            Err(_) => {}
+        }
+        if !follow {
+            return Ok(true);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    }
 }
 
 impl Tail {
@@ -176,5 +203,21 @@ mod tests {
         }
         let bulk = b"event\n".repeat(50_000);
         assert!(matches!(complete_lines(&mut vec![], &bulk), std::borrow::Cow::Borrowed(_)));
+    }
+
+    #[test]
+    fn appended_log() {
+        let p = std::env::temp_dir().join(format!("x86sim-logs-test-{}.jsonl", std::process::id()));
+        let _ = std::fs::remove_file(&p);
+        assert!(!read_appended(&p, false, |_| Ok(())).unwrap());
+        std::fs::write(&p, "{\"a\":1}\n{\"b\":2}\n{\"c\":").unwrap();
+        let mut seen = vec![];
+        assert!(read_appended(&p, false, |b| {
+            seen.extend_from_slice(b);
+            Ok(())
+        })
+        .unwrap());
+        assert_eq!(seen, b"{\"a\":1}\n{\"b\":2}\n");
+        let _ = std::fs::remove_file(&p);
     }
 }

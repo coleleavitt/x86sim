@@ -1056,6 +1056,7 @@ extern void* dlopen_from(const char* path, int mode, void* addressInCaller) __at
 static void shim_applibs_load(void);
 void shim_arkit_load(void);   // simshim_arkit.c
 static void shim_camera_load(void);
+void shim_nfc_load(void);   // simshim_nfc.c
 static void* shim_metal_dlopen(const char* path, int mode)
 {
 	void* caller = __builtin_return_address(0);
@@ -1068,6 +1069,7 @@ static void* shim_metal_dlopen(const char* path, int mode)
 		shim_applibs_load();
 		shim_arkit_load();
 		shim_camera_load();
+		shim_nfc_load();
 	}
 	return h;
 }

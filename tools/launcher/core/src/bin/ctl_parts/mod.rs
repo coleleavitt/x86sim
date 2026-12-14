@@ -17,6 +17,7 @@ pub mod jetsam;
 pub mod limits;
 pub mod mdnsresponder;
 pub mod mksimdevice;
+pub mod nfc;
 pub mod pairs;
 pub mod placement;
 pub mod prefetch;

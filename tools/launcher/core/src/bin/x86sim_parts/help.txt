@@ -240,6 +240,14 @@ Apps (as xcrun simctl install/uninstall/launch)
                        scans, connects, discovers, reads, writes and subscribes, an app's CBPeripheralManager advertises
                        to the others (host/bluetoothsim stands in for bluetoothd); notify sends a value to subscribed
                        apps, remove disconnects, log shows what apps did (JSON lines)
+  nfc [PHONE] on | off | tap FILE [--secs N] [--tag miFare|iso7816|iso15693|feliCa] [--uid HEX] [--read-only]
+                       | log [--follow] | clear | status
+                       NFC with virtual tags, which Apple's simulator has none of: on turns on the device's nfc feature
+                       (off by default; from its next start), with which third-party apps' NFCNDEFReaderSession /
+                       NFCTagReaderSession see readingAvailable and become active (libsimshim fills in the stub CoreNFC);
+                       tap holds a tag with FILE's NDEF message (JSON records: uri, text, mime, external, raw; or raw
+                       NDEF bytes) to the phone for N s (default 3): didDetectNDEFs, or a tag the app connects to, reads
+                       and writes; exit 1 when no app read it. log: what apps did (JSON lines; docs/protocols/NFC.md)
   audio [PHONE] record [--secs N] [--json] OUT.wav | record start OUT.wav [--max S] | record stop | record status
                        what the phone plays for N s (default 10, at most 3600; Ctrl-C ends it early; simaudio's tap,
                        every output stream mixed) as a 48 kHz stereo WAV, with peak / RMS and the stretches that had

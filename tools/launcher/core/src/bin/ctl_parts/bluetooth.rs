@@ -8,9 +8,9 @@
 //! apps do with them now, `log` what apps did (scan, connect, read, write, subscribe, notify, disconnect).
 use anyhow::{bail, Context, Result};
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Seek, SeekFrom};
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 use x86sim_core::exit;
 use x86sim_core::simctl::Dev;
 
@@ -212,32 +212,11 @@ fn list(dev: &Dev, d: &Path) -> Result<i32> {
 
 /// The log as the job writes it: one JSON object per line (docs/protocols/BLUETOOTH.md)
 fn print_log(path: &Path, follow: bool) -> Result<i32> {
-    let mut pos = 0u64;
-    loop {
-        if let Ok(mut f) = std::fs::File::open(path) {
-            if f.metadata().map(|m| m.len()).unwrap_or(0) < pos {
-                pos = 0; // cleared
-            }
-            f.seek(SeekFrom::Start(pos))?;
-            let mut r = BufReader::new(f);
-            let mut line = String::new();
-            while r.read_line(&mut line)? > 0 {
-                if !line.ends_with('\n') {
-                    break; // a line still being written
-                }
-                pos += line.len() as u64;
-                print!("{line}");
-                line.clear();
-            }
-        } else if !follow {
-            eprintln!("no Bluetooth activity yet ({})", path.display());
-            return Ok(1);
-        }
-        if !follow {
-            return Ok(0);
-        }
-        std::thread::sleep(Duration::from_millis(200));
+    if !x86sim_core::logs::read_appended(path, follow, |lines| std::io::stdout().write_all(lines))? {
+        eprintln!("no Bluetooth activity yet ({})", path.display());
+        return Ok(1);
     }
+    Ok(0)
 }
 
 #[cfg(test)]

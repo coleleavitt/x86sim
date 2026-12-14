@@ -928,6 +928,13 @@ pub fn make(dev: &Path, jobs: &[String], env: &Env) -> Result<String> {
         child.put("X86SIM_CAMERA_DYLIB", p);
         child.put("X86SIM_CAMERA_SOCKET", dv(crate::camera::socket(&state)));
     }
+    // NFC (CoreNFC's reader sessions in third-party apps, with virtual tags from data/x86sim-nfc: x86sim nfc), libsimshim's
+    // simshim_nfc.c, with the device feature "nfc" (off by default: no NFC, as in Apple's simulator). iOS only (CoreNFC)
+    if platform == Platform::Ios && crate::nfc::enabled(&dev) {
+        let nfc = crate::nfc::dir(&dev);
+        std::fs::create_dir_all(&nfc)?;
+        child.put("X86SIM_NFC_DIR", dv(nfc));
+    }
     let fw = format!("{rt}/System/Library/Frameworks");
     for (k, v) in [
         ("X86SIM_NET_DIR", &dv(data.join("x86sim-net"))),

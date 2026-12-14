@@ -287,7 +287,8 @@ app that has CoreMotion, `libsimcam` (`X86SIM_CAMERA_DYLIB`, the virtual camera 
 with the device feature `bgtask`, [protocols/BGTASK.md](protocols/BGTASK.md)) into a third-party app that has UIKit
 (one table, `shim_applibs`, for these per-feature libraries). With the device feature `arkit` (`X86SIM_ARKIT`) it makes ARKit's world
 tracking run in third-party apps, its camera turned by device motion (`simshim_arkit.c`, [protocols/ARKIT.md](protocols/ARKIT.md)).
-It also records why a process aborted
+With the device feature `nfc` (`X86SIM_NFC_DIR`) it fills in CoreNFC's stubs in a third-party app that has CoreNFC:
+reader sessions and virtual tags ([protocols/NFC.md](protocols/NFC.md)). It also records why a process aborted
 (`abort_with_payload` / `abort_with_reason`: `<data>/var/log/x86sim-exit/<exe>.<pid>.log`), which `app_launch`,
 `app-state` and `logs` show. Optional diagnostic shims (`host/simshim/diag`, `X86SIM_INSERT=...`, built with
 `make mac-diag`) log specific subsystems.
@@ -603,6 +604,7 @@ JIT/AOT caches) are in `$X86SIM_SCRATCH`.
 | network capture | libsimnet, libsimshim in the app | files in `<device>/data/x86sim-net/` | launcher core (net.rs) |
 | motion sensors | launcher core (motion.rs): x86sim motion | `<device>/data/x86sim-motion/state` (+ a play file) | libsimmotion in the app (CMMotionManager) |
 | background tasks, content-available pushes | launcher core (bgtask.rs): x86sim bgtask, push | `<device>/data/x86sim-bg/<bundle id>/request` + the darwin notification `com.x86sim.bg.<bundle id>` (the runtime's notifyutil, run in the device) | libsimbg in the app (BGTaskScheduler, the app delegate) |
+| NFC tags | launcher core (nfc.rs): x86sim nfc tap | `<device>/data/x86sim-nfc/tap.json` (answer `tap.ack`, events `log.jsonl`) | libsimshim in the app (simshim_nfc.c: CoreNFC's reader sessions) |
 | debugger, profiler | lldb, `x86sim profile` | `/run/user/<uid>/x86sim-dbg-<UDID>-<pid>.sock` | libarm64jit (gdbstub.cpp, prof.cpp) |
 | web inspection | launcher core (rwi.rs) | `x86sim-rwi-<UDID>.sock` next to the frame ring | the runtime's webinspectord |
 | IOSurface | IOSurface.framework | XPC `com.apple.IOSurface.Remote` + xpc_shmem | iosurfaced |
