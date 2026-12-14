@@ -14,9 +14,9 @@ const MIN: &str = "com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.s
 // A64_JOBS=slim drops usernotificationsd (~400-450 MB RSS under the JIT); home + one app does not need it. It keeps
 // sleepd (~20-45 MB RSS measured 2026-11-25): without it SpringBoard retried its lookup without pause, ~0.6 core of
 // SpringBoard + ~0.35 of darlingserver at rest on the home screen (with it: 0.02 + 0.01). A64_SLIM=1 (default)
-// parks Spotlight / WidgetRenderer before dyld (X86SIM_A64_SLIM_PARK). Without cloudd+diagnosticd
-// in the job set, securityd busy-retries those Mach lookups (~1.9 cores idle). Those two stay
-// runnable (not parked): a parked MachServices daemon accepts the lookup then hangs clients forever.
+// parks Spotlight / the widget renderers but WidgetRenderer_Activities before dyld (X86SIM_A64_SLIM_PARK).
+// Without cloudd+diagnosticd in the job set, securityd busy-retries those Mach lookups (~1.9 cores idle). Those two
+// stay runnable (not parked): a parked MachServices daemon accepts the lookup then hangs clients forever.
 // nsurlsessiond: without it cloudd busy-retries getActiveSessionIdentifiers (~70% of a core + huge log).
 // logd + logd_helper (on demand): the log store (data/var/db/diagnostics, uuidtext); diagnosticd: the live stream. Every
 // process logs into its firehose buffer as on Apple's simulator (X86SIM_OS_LOG=off: only installed apps) and reads it

@@ -162,6 +162,10 @@ fn await_launch(up: &dyn Fn() -> bool, launcher: &dyn Fn() -> bool, first_s: f64
     }
 }
 
+/// The widget renderers a boot parks by default (A64_PARK replaces the list; the widgets feature unparks them)
+const PARKED_RENDERERS: &str =
+    "WidgetRenderer_Default,WidgetRenderer_Snapshots,WidgetRenderer_StandBy,WidgetRenderer_CarPlay,WidgetRenderer_WatchFaces";
+
 /// cli/lib/config.sh's settings: `all` as the shell sees them (x86sim.env's plain assignments too), `env` what it
 /// exports (the environment of the boot's programs and of the container)
 struct Cfg {
@@ -203,10 +207,13 @@ impl Cfg {
         let mut list = self.var(key);
         // A list given to the boot wins, an empty one too (park nothing), as arm64host now reads it
         if !self.is_set(key) && self.or("A64_SLIM", "1") == "1" && self.or("A64_JOBS", "std") != "full" {
-            let base = if self.is_set("A64_PARK") { self.var("A64_PARK") } else { "WidgetRenderer".into() };
+            // Every widget renderer but WidgetRenderer_Activities: SpringBoard launches that one only for a Live Activity
+            // or an AlarmKit alert, and FrontBoard's launch watchdog killed it parked after 30 s, so no alert showed
+            let base = if self.is_set("A64_PARK") { self.var("A64_PARK") } else { PARKED_RENDERERS.into() };
             let extra = self.var("A64_PARK_EXTRA");
+            // an unpark entry ("WidgetRenderer") takes out every park entry it is part of
             list = base.split(',').chain(extra.split(',')).chain(f.park.iter().map(String::as_str))
-                .filter(|p| !p.is_empty() && !f.unpark.iter().any(|u| u == p)).collect::<Vec<_>>().join(",");
+                .filter(|p| !p.is_empty() && !f.unpark.iter().any(|u| p.contains(u.as_str()))).collect::<Vec<_>>().join(",");
         }
         // An explicit empty value opts out of the legacy shared file, too.
         self.set(key, list);
@@ -1595,7 +1602,8 @@ mod tests {
         assert_eq!(lean.env[key], "Extra,Spotlight.app");
         let mut standard = cfg();
         standard.set_slim_park(&jobs::Features::default());
-        assert_eq!(standard.env[key], "WidgetRenderer");
+        assert_eq!(standard.env[key], PARKED_RENDERERS);
+        assert!(!standard.env[key].contains("WidgetRenderer_Activities"));
         let mut explicit = cfg();
         explicit.set(key, "Manual");
         explicit.set_slim_park(&f);

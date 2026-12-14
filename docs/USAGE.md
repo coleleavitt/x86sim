@@ -306,7 +306,7 @@ pool tools.
   | Feature | full | lean | minimal | Off means |
   |---|---|---|---|---|
   | Wallpaper (PosterBoard, MercuryPoster) | off | off | off | a still snapshot of the wallpaper |
-  | Widgets (chronod) | off | off | off | no widgets (home screen, Lock Screen, the gallery lists none of an app's) and no Live Activities (`Activity.request` succeeds, nothing draws it); `x86sim install` says so for an app with a WidgetKit extension |
+  | Widgets (chronod) | off | off | off | no widgets (home screen, Lock Screen, the gallery lists none of an app's) and no Live Activities (`Activity.request` succeeds, nothing draws it; AlarmKit's alerts still show); `x86sim install` says so for an app with a WidgetKit extension |
   | Search (the Spotlight UI; its index, searchd and corespotlightservice, stays while Files is on: off only in minimal) | on | off | off | search shows nothing |
   | Siri (Campo, Siri's daemons; not assistantd) | on | off | off | Siri doesn't open |
   | Home (homed) | on | off | off | HMHomeManager never reports its homes |

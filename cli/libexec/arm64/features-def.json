@@ -51,7 +51,7 @@
      "cost_mb": 0, "when": "use"},
     {"id": "widgets", "title": "Widgets", "default": false,
      "desc": "Widgets (home screen, Lock Screen) and apps' Live Activities. Off by default, they use a lot of memory.",
-     "tech": "chronod, WidgetRenderer (WidgetRenderer_Default: widgets; WidgetRenderer_Activities: Live Activities) and the widget extensions. Off: the widget gallery lists none of an app's widgets, and Live Activities are accepted (Activity.request succeeds) but nothing draws them. Not on by default: about 750 MB more.",
+     "tech": "chronod, WidgetRenderer (WidgetRenderer_Default: widgets; WidgetRenderer_Activities: Live Activities) and the widget extensions. Off: the widget gallery lists none of an app's widgets, and Live Activities are accepted (Activity.request succeeds) but nothing draws them (AlarmKit's alerts still show: WidgetRenderer_Activities is not parked). Not on by default: about 750 MB more.",
      "add_jobs": ["com.apple.chronod"], "unpark": ["WidgetRenderer"], "keep_widgets": true,
      "chunks": ["chronod", "WidgetRenderer", "Widget"], "cost_mb": 750, "when": "boot"},
     {"id": "xctest", "title": "UI testing", "default": true,
