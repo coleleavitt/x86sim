@@ -916,6 +916,11 @@ pub fn make(dev: &Path, jobs: &[String], env: &Env) -> Result<String> {
         child.put("X86SIM_BG_DYLIB", p);
         child.put("X86SIM_BG_DIR", dv(data.join("x86sim-bg")));
     }
+    // ARKit world tracking in third-party apps (libsimshim's simshim_arkit.c, its camera turned by simmotion's device
+    // motion), with the device feature "arkit" (off by default: unsupported, as in Apple's simulator). iOS only
+    if platform == Platform::Ios && crate::features::load(&dev).enabled("arkit") {
+        child.put("X86SIM_ARKIT", "1".into());
+    }
     let fw = format!("{rt}/System/Library/Frameworks");
     for (k, v) in [
         ("X86SIM_NET_DIR", &dv(data.join("x86sim-net"))),

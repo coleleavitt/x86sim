@@ -164,6 +164,9 @@ Background tasks have no MCP tool: `x86sim bgtask` ([USAGE.md](USAGE.md#backgrou
 `BGTaskScheduler` task now or expires it; with the phone's `bgtask` feature on, `sim_push` with `aps.content-available`
 also reaches the app delegate's fetch handler.
 
+ARKit has no MCP tool of its own: `feature_set` turns on the device feature `arkit` ([USAGE.md](USAGE.md#arkit)), and
+`x86sim motion` turns the camera of apps' AR sessions.
+
 Bluetooth LE peripherals have no MCP tool: `x86sim bluetooth` ([USAGE.md](USAGE.md#bluetooth)) adds them, sends
 notifications and logs what apps did as JSON lines.
 

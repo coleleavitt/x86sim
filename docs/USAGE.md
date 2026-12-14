@@ -203,6 +203,17 @@ background events (submissions, runs, completions with their success, expiration
 nothing schedules them by itself, and a task gets UIKit's 30 s of background time. Third-party apps only; iOS only. How
 it works: [protocols/BGTASK.md](protocols/BGTASK.md).
 
+### ARKit
+
+Apple's simulators have no ARKit tracking (`ARWorldTrackingConfiguration.isSupported` is false and a session fails with
+`ARError.unsupportedConfiguration`), and neither has a device here until its `arkit` feature is on (off by default;
+`x86sim aot features set arkit on`, the hub's features, MCP `feature_set`; from the device's next start). Then
+third-party apps get world, orientation and positional tracking: a session delivers 30 frames a second, its camera at
+the origin turned with the device's attitude, which `x86sim motion set` / `play` drive (without the `motion` feature
+the phone lies face up, the camera looking down). The camera image is grey; there is no position, planes, anchors or
+raycasts, and the runtime's `ARSCNView` (a stub too) does not follow the camera: apps that draw from the frames
+themselves do. iOS only. How it works: [protocols/ARKIT.md](protocols/ARKIT.md).
+
 ### Apple TV screen size
 
 The 4K Apple TV models have a 3840x2160 screen at scale 2 (1920x1080 points, as tvOS lays out); the "(at 1080p)"

@@ -279,7 +279,8 @@ does. Setting one by hand breaks what sets it or does nothing useful. User setti
   `X86SIM_LIMITS_FROM_FILE` (which limits came from a file, so a long-lived parent drops them).
 - **Set by the boot for what it starts**: `X86SIM_DPREFIX` (the phone's own Darling prefix), `X86SIM_AUDIO_PLAYBACK`
   (from `X86SIM_AUDIO`, for the simaudio service), `X86SIM_FMRELAY_SOCK` (mmhost's relay socket), `X86SIM_HOST_STORE`
-  (netconfig's job), `X86SIM_RWI_SOCKET` (webinspectord's listener path, bound by libsimshim).
+  (netconfig's job), `X86SIM_RWI_SOCKET` (webinspectord's listener path, bound by libsimshim), `X86SIM_ARKIT`
+  (mksimdevice, with the device feature `arkit`: libsimshim's ARKit tracking in third-party apps, protocols/ARKIT.md).
 - **Set by the CLI for itself**: `X86SIM_PHONE_GIVEN` (`x86sim --phone` was given), `X86SIM_OSLOG_DIR`
   (`x86sim launch --oslog`).
 - **Set by `x86sim test` in a test process or the app it drives**: `X86SIM_XCTEST_ATTACHMENTS`,

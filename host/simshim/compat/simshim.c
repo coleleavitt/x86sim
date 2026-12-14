@@ -1054,6 +1054,7 @@ __attribute__((constructor)) static void shim_mtlerr_setup(void)
 // in host/simshim/arm64/compat). Both through SHIM_REAL (#231).
 extern void* dlopen_from(const char* path, int mode, void* addressInCaller) __attribute__((weak_import));
 static void shim_applibs_load(void);
+void shim_arkit_load(void);   // simshim_arkit.c
 static void* shim_metal_dlopen(const char* path, int mode)
 {
 	void* caller = __builtin_return_address(0);
@@ -1062,8 +1063,10 @@ static void* shim_metal_dlopen(const char* path, int mode)
 		shim_mtllib_added(NULL, 0);
 	if (h && shim_mtlerr_on && !__atomic_load_n(&shim_mtlerr_done, __ATOMIC_ACQUIRE))
 		shim_mtlerr_added(NULL, 0);
-	if (h)
+	if (h) {
 		shim_applibs_load();
+		shim_arkit_load();
+	}
 	return h;
 }
 DYLD_INTERPOSE(shim_metal_dlopen, dlopen)
