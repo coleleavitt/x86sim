@@ -83,6 +83,10 @@
     {"id": "motion", "title": "Motion", "default": false,
      "desc": "Accelerometer, gyro, magnetometer and device motion for apps (x86sim motion set or play, which turns this on). Off: none, as in Apple's simulator.",
      "tech": "host/simmotion (libsimmotion.dylib), which libsimshim loads into third-party apps that have CoreMotion: CMMotionManager's sensors read <device>/data/x86sim-motion (docs/protocols/MOTION.md). No process of its own. Off: CMMotionManager reports no sensors, as in Apple's simulator.",
+     "when": "use"},
+    {"id": "bgtask", "title": "Background tasks", "default": false,
+     "desc": "An app's BGTaskScheduler tasks and content-available pushes, run on demand (x86sim bgtask, which turns this on; x86sim push). Off: none, as in Apple's simulator (BGTaskScheduler is not available).",
+     "tech": "host/simbg (libsimbg.dylib), which libsimshim loads into third-party apps that have UIKit: submissions kept in <device>/data/x86sim-bg, Apple's _simulateLaunchForTaskWithIdentifier: run on request, a content-available push handed to the app delegate (docs/protocols/BGTASK.md). No process of its own. Off: submissions fail with BGTaskSchedulerErrorDomain 1, as in Apple's simulator.",
      "when": "use"}
   ],
   "presets": {

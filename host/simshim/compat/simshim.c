@@ -1053,7 +1053,7 @@ __attribute__((constructor)) static void shim_mtlerr_setup(void)
 // the address dlopen was called from, which behind this interposer was libsimshim (a dlopen("@loader_path/x") looked
 // in host/simshim/arm64/compat). Both through SHIM_REAL (#231).
 extern void* dlopen_from(const char* path, int mode, void* addressInCaller) __attribute__((weak_import));
-static void shim_motion_load(void);
+static void shim_applibs_load(void);
 static void* shim_metal_dlopen(const char* path, int mode)
 {
 	void* caller = __builtin_return_address(0);
@@ -1063,7 +1063,7 @@ static void* shim_metal_dlopen(const char* path, int mode)
 	if (h && shim_mtlerr_on && !__atomic_load_n(&shim_mtlerr_done, __ATOMIC_ACQUIRE))
 		shim_mtlerr_added(NULL, 0);
 	if (h)
-		shim_motion_load();
+		shim_applibs_load();
 	return h;
 }
 DYLD_INTERPOSE(shim_metal_dlopen, dlopen)
@@ -1670,47 +1670,62 @@ __attribute__((constructor)) static void shim_ax_init(void)
 	_dyld_register_func_for_add_image(shim_ax_added);
 }
 
-// x86Sim: CoreMotion's sensors (`x86sim motion`, host/simmotion, docs/protocols/MOTION.md). Apple's simulator CoreMotion
-// answers every CMMotionManager call with "not available" (simmotion.m says why); libsimmotion stands in for it. It
-// goes only into third-party apps and their extensions (executables under .../Containers/Bundle/Application/, as
-// simnet), the code developers test: system processes that use CoreMotion (SpringBoard's and UIKit's motion effects)
-// keep Apple's simulator behaviour. X86SIM_MOTION_DYLIB is set by mksimdevice with the device feature "motion". Most
-// apps have CoreMotion at launch (UIKitCore links it); one that loads it later gets it right after the dlopen that
-// brought it (shim_metal_dlopen).
-static int shim_motion_wanted = -1, shim_motion_loaded;
+// x86Sim: libraries mksimdevice names, each with its device feature (off by default), for third-party apps
+// (executables under .../Containers/Bundle/Application/, as simnet), the code developers test; system processes keep
+// Apple's simulator behaviour. Each is dlopened once the image it works with is loaded: at launch (a UIKit app has
+// UIKitCore, and CoreMotion, which UIKitCore links), or right after the dlopen that brought it (a Unity app's
+// UnityFramework; shim_metal_dlopen).
+//   - libsimmotion (X86SIM_MOTION_DYLIB, feature "motion", with CoreMotion; apps and their extensions): CoreMotion's
+//     sensors (`x86sim motion`, host/simmotion, docs/protocols/MOTION.md). Apple's simulator CoreMotion answers every
+//     CMMotionManager call with "not available" (simmotion.m says why).
+//   - libsimbg (X86SIM_BG_DYLIB, feature "bgtask", with UIKit; apps, not their extensions, which BackgroundTasks
+//     refuses): BGTaskScheduler tasks and content-available pushes on demand (`x86sim bgtask`, `x86sim push`,
+//     host/simbg, docs/protocols/BGTASK.md), which Apple's simulator never delivers (simbg.m says why).
+static struct shim_applib {
+	const char *env, *image, *name;
+	int no_extensions, wanted, loaded;
+} shim_applibs[] = {
+	{ "X86SIM_MOTION_DYLIB", "/CoreMotion.framework/CoreMotion", "simmotion", 0, -1, 0 },
+	{ "X86SIM_BG_DYLIB", "/UIKitCore", "simbg", 1, -1, 0 },
+};
 
-static int shim_has_coremotion(void)
+static int shim_has_image(const char* suffix)
 {
+	size_t s = strlen(suffix);
 	for (uint32_t i = 0; i < _dyld_image_count(); i++) {
 		const char* n = _dyld_get_image_name(i);
 		size_t l = n ? strlen(n) : 0;
-		if (l >= 32 && !strcmp(n + l - 32, "/CoreMotion.framework/CoreMotion"))
+		if (l >= s && !strcmp(n + l - s, suffix))
 			return 1;
 	}
 	return 0;
 }
 
-static void shim_motion_load(void)
+static void shim_applibs_load(void)
 {
-	if (shim_motion_wanted < 0) {
-		const char* lib = getenv("X86SIM_MOTION_DYLIB");
-		char exe[1024];
-		uint32_t exelen = sizeof exe;
-		shim_motion_wanted = lib && *lib && _NSGetExecutablePath(exe, &exelen) == 0 && strstr(exe, "/Containers/Bundle/Application/");
-	}
-	if (!shim_motion_wanted || __atomic_load_n(&shim_motion_loaded, __ATOMIC_ACQUIRE) || !shim_has_coremotion() ||
-	    __atomic_exchange_n(&shim_motion_loaded, 1, __ATOMIC_ACQ_REL))
-		return;
-	if (!dlopen(getenv("X86SIM_MOTION_DYLIB"), RTLD_NOW | RTLD_LOCAL)) {
-		char b[512];
-		int k = snprintf(b, sizeof b, "simshim: simmotion: %s\n", dlerror() ?: "dlopen failed");
-		write(2, b, k);
+	for (size_t i = 0; i < sizeof shim_applibs / sizeof *shim_applibs; i++) {
+		struct shim_applib* a = &shim_applibs[i];
+		if (a->wanted < 0) {
+			const char* lib = getenv(a->env);
+			char exe[1024];
+			uint32_t exelen = sizeof exe;
+			a->wanted = lib && *lib && _NSGetExecutablePath(exe, &exelen) == 0 && strstr(exe, "/Containers/Bundle/Application/") &&
+				!(a->no_extensions && strstr(exe, ".appex/"));
+		}
+		if (!a->wanted || __atomic_load_n(&a->loaded, __ATOMIC_ACQUIRE) || !shim_has_image(a->image) ||
+		    __atomic_exchange_n(&a->loaded, 1, __ATOMIC_ACQ_REL))
+			continue;
+		if (!dlopen(getenv(a->env), RTLD_NOW | RTLD_LOCAL)) {
+			char b[512];
+			int k = snprintf(b, sizeof b, "simshim: %s: %s\n", a->name, dlerror() ?: "dlopen failed");
+			write(2, b, k);
+		}
 	}
 }
 
-__attribute__((constructor)) static void shim_motion_init(void)
+__attribute__((constructor)) static void shim_applibs_init(void)
 {
-	shim_motion_load();
+	shim_applibs_load();
 }
 
 // x86Sim (Web Inspector): webinspectord's debugger socket. The job (com.apple.webinspectord) declares a launchd socket

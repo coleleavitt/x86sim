@@ -4,7 +4,7 @@
 # x86Sim's own SimulatorHID (simhid),
 # metalhostd (+vkmtl), iosurfaced, mtlprobe, openurl, simbridge, netconfig, fpsim2host, nisimhost, bluetoothsim, fseventsd, mmhost, pairsimhost. Output under host/<name>/arm64/ (mksimdevice picks
 # them up).
-# Usage: build/mac-build-arm64-shims.sh [simshim simax simnet simmotion simaudio simfb indigohid simhid metalhostd iosurfaced mtlprobe openurl netconfig fpsim2host nisimhost bluetoothsim fseventsd mmhost pairsimhost simswt xcrt ideagent coremlc simbridge]
+# Usage: build/mac-build-arm64-shims.sh [simshim simax simnet simmotion simbg simaudio simfb indigohid simhid metalhostd iosurfaced mtlprobe openurl netconfig fpsim2host nisimhost bluetoothsim fseventsd mmhost pairsimhost simswt xcrt ideagent coremlc simbridge]
 # Platforms 1: X86SIM_PLATFORM=tvos|watchos builds the same for the tvOS / watchOS simulator (dyld_sim takes only
 # Mach-Os of its own platform) into host/<name>/arm64-tvos|arm64-watchos (default ios: host/<name>/arm64).
 set -e
@@ -57,6 +57,12 @@ simmotion)
 	[ -z "$SUF" ] || { echo "simmotion: iOS only" >&2; exit 1; }
 	tar cf - -C "$X/host/simmotion" simmotion.m | build a64motion "$X/host/simmotion/arm64/libsimmotion.dylib" "$CC \
 		-O1 -Wall -fobjc-arc -dynamiclib -framework Foundation -framework CoreMotion -o libsimmotion.dylib simmotion.m" ;;
+simbg)
+	# background work for apps (x86sim bgtask; x86sim push's content-available; docs/protocols/BGTASK.md): libsimshim
+	# dlopens it into third-party apps with UIKit. BackgroundTasks and UIKit are looked up at run time. iOS only
+	[ -z "$SUF" ] || { echo "simbg: iOS only" >&2; exit 1; }
+	tar cf - -C "$X/host/simbg" simbg.m | build a64bg "$X/host/simbg/arm64/libsimbg.dylib" "$CC \
+		-O1 -Wall -fobjc-arc -dynamiclib -framework Foundation -o libsimbg.dylib simbg.m" ;;
 simax)
 	# the accessibility reader for agents (snapshot / type; libsimshim dlopens it in processes with UIKit)
 	# WebKit where the platform has it (not tvOS / watchOS); the visionOS / watchOS SDKs with headers are the -xcode ones

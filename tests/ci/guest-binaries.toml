@@ -39,6 +39,12 @@ binaries = ["host/simmotion/arm64/libsimmotion.dylib"]
 sources = ["host/simmotion/*.[chm]"]
 
 [[group]]
+name = "simbg"
+build = "build/mac-build-arm64-shims.sh simbg (iOS only)"
+binaries = ["host/simbg/arm64/libsimbg.dylib"]
+sources = ["host/simbg/*.[chm]"]
+
+[[group]]
 name = "simaudio"
 build = "build/mac-build-arm64-shims.sh simaudio (each X86SIM_PLATFORM)"
 binaries = ["host/simaudio/arm64*/libsimaudio.dylib"]

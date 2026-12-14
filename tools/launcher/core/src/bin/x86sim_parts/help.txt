@@ -188,7 +188,16 @@ Apps (as xcrun simctl install/uninstall/launch)
                        Linux path of the app's bundle / data container / app-group containers
   listapps [--json]    installed apps (LaunchServices), with type, name and bundle path
   push [BUNDLEID] PAYLOAD.json|-
-                       simulated remote notification (as simctl push; "Simulator Target Bundle" in the payload)
+                       simulated remote notification (as simctl push; "Simulator Target Bundle" in the payload); with
+                       the device's bgtask feature on, one with aps.content-available also goes to the app's
+                       application(_:didReceiveRemoteNotification:fetchCompletionHandler:), launching it in the
+                       background when it is not running (Apple's simulator delivers none)
+  bgtask BUNDLEID IDENTIFIER [--expire] | bgtask BUNDLEID
+                       run an app's registered BGAppRefreshTask / BGProcessingTask now, as Xcode's
+                       _simulateLaunchForTaskWithIdentifier: does on a device (the app launched in the background when
+                       it is not running); --expire: its expiration handler. BUNDLEID alone: its pending requests and
+                       last background events. Turns on the device's bgtask feature (off by default: none run, as in
+                       Apple's simulator), from its next start (docs/protocols/BGTASK.md)
   location set LAT,LON | clear | list | run SCENARIO
   location start|run [--speed=M/S] [--distance=M|--interval=S] LAT,LON LAT,LON...
                        simulated device location (CLSimulationManager -> locationd, as simctl location): one point,

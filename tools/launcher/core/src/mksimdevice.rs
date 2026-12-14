@@ -909,6 +909,13 @@ pub fn make(dev: &Path, jobs: &[String], env: &Env) -> Result<String> {
         child.put("X86SIM_MOTION_DYLIB", p);
         child.put("X86SIM_MOTION_DIR", dv(data.join("x86sim-motion")));
     }
+    // simbg (third-party apps' BGTaskScheduler tasks and content-available pushes on demand, its files in
+    // data/x86sim-bg: x86sim bgtask / push), dlopened by libsimshim, with the device feature "bgtask" (off by default:
+    // none, as in Apple's simulator). iOS only
+    if let Some(p) = host("host/simbg/libsimbg.dylib").filter(|_| crate::features::load(&dev).enabled("bgtask")) {
+        child.put("X86SIM_BG_DYLIB", p);
+        child.put("X86SIM_BG_DIR", dv(data.join("x86sim-bg")));
+    }
     let fw = format!("{rt}/System/Library/Frameworks");
     for (k, v) in [
         ("X86SIM_NET_DIR", &dv(data.join("x86sim-net"))),

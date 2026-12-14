@@ -278,9 +278,11 @@ few host services a Linux host cannot provide, among them system power registrat
 entitlement blobs (sent to Darling's syscall) and sandbox extensions (tokens issued and accepted; nothing is
 sandboxed). The arm64 build also includes the os_log formatter used by `x86sim log stream --app`. It loads more
 libraries where they are wanted: `libsimax` (`X86SIM_AX_DYLIB`) into processes that have UIKit, `libsimnet`
-(`X86SIM_NET_DYLIB`) into a third-party app whose network capture is on, and `libsimmotion` (`X86SIM_MOTION_DYLIB`,
+(`X86SIM_NET_DYLIB`) into a third-party app whose network capture is on, `libsimmotion` (`X86SIM_MOTION_DYLIB`,
 CoreMotion's sensors with the device feature `motion`, [protocols/MOTION.md](protocols/MOTION.md)) into a third-party
-app that has CoreMotion. It also records why a process aborted
+app that has CoreMotion, and `libsimbg` (`X86SIM_BG_DYLIB`, background tasks and content-available pushes on demand
+with the device feature `bgtask`, [protocols/BGTASK.md](protocols/BGTASK.md)) into a third-party app that has UIKit
+(one table, `shim_applibs`, for these per-feature libraries). It also records why a process aborted
 (`abort_with_payload` / `abort_with_reason`: `<data>/var/log/x86sim-exit/<exe>.<pid>.log`), which `app_launch`,
 `app-state` and `logs` show. Optional diagnostic shims (`host/simshim/diag`, `X86SIM_INSERT=...`, built with
 `make mac-diag`) log specific subsystems.
@@ -561,6 +563,7 @@ JIT/AOT caches) are in `$X86SIM_SCRATCH`.
 | screen as text | libsimax in each UIKit process | a Unix socket per process ([SIMAX.md](protocols/SIMAX.md)) | launcher core (ax.rs): MCP, CLI |
 | network capture | libsimnet, libsimshim in the app | files in `<device>/data/x86sim-net/` | launcher core (net.rs) |
 | motion sensors | launcher core (motion.rs): x86sim motion | `<device>/data/x86sim-motion/state` (+ a play file) | libsimmotion in the app (CMMotionManager) |
+| background tasks, content-available pushes | launcher core (bgtask.rs): x86sim bgtask, push | `<device>/data/x86sim-bg/<bundle id>/request` + the darwin notification `com.x86sim.bg.<bundle id>` (the runtime's notifyutil, run in the device) | libsimbg in the app (BGTaskScheduler, the app delegate) |
 | debugger, profiler | lldb, `x86sim profile` | `/run/user/<uid>/x86sim-dbg-<UDID>-<pid>.sock` | libarm64jit (gdbstub.cpp, prof.cpp) |
 | web inspection | launcher core (rwi.rs) | `x86sim-rwi-<UDID>.sock` next to the frame ring | the runtime's webinspectord |
 | IOSurface | IOSurface.framework | XPC `com.apple.IOSurface.Remote` + xpc_shmem | iosurfaced |

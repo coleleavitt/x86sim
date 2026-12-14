@@ -121,6 +121,7 @@ x86sim audio record start out.wav             # in the background; audio record 
 x86sim bluetooth add heart.json               # a virtual Bluetooth LE peripheral apps can scan, connect to and read
 x86sim bluetooth notify HeartSim 2A37 0050    # a notification to the apps subscribed to that characteristic
 x86sim motion set landscapeleft               # what apps' CMMotionManager reads: held in an attitude, or play a recording
+x86sim bgtask com.example.app com.example.app.refresh   # run an app's BGAppRefreshTask / BGProcessingTask now
 x86sim account status                         # the Apple Account sign-in (Xcode downloads, signing)
 ```
 
@@ -186,6 +187,21 @@ features, `x86sim aot features set motion on`). `x86sim motion [PHONE] set ORIEN
 `play FILE.csv|FILE.json [--rate R] [--loop] [--wait]` plays a recording at its timestamps, `stop` goes back to lying
 face up, `status` says what apps read. Third-party apps only (system processes keep Apple's behaviour); iOS only. The
 recording format and how it works: [protocols/MOTION.md](protocols/MOTION.md).
+
+### Background tasks
+
+Apple's simulators never run an app's `BGTaskScheduler` tasks (`submit` fails with "BGTaskScheduler is not available
+on this platform", and Xcode's `_simulateLaunchForTaskWithIdentifier:` LLDB command only works on a device) and hand it
+no content-available push, and neither does a device here until its `bgtask` feature is on (off by default; the hub's
+features, `x86sim aot features set bgtask on`). `x86sim bgtask [PHONE] BUNDLEID IDENTIFIER` turns it on (from the
+device's next start) and runs the app's pending `BGAppRefreshTask` or `BGProcessingTask` now, as Xcode's command does on
+a device: the app is launched in the background first when it is not running, and a suspended one is resumed. `--expire`
+calls the running task's expiration handler; `x86sim bgtask BUNDLEID` lists the app's pending requests and its last
+background events (submissions, runs, completions with their success, expirations, pushes). With the feature on,
+`x86sim push` (and MCP `sim_push`) with `aps.content-available` 1 also calls the app delegate's
+`application(_:didReceiveRemoteNotification:fetchCompletionHandler:)`, as a device does. Tasks run only when asked:
+nothing schedules them by itself, and a task gets UIKit's 30 s of background time. Third-party apps only; iOS only. How
+it works: [protocols/BGTASK.md](protocols/BGTASK.md).
 
 ### Apple TV screen size
 
