@@ -450,7 +450,9 @@ included), and dyld rebinds their uses through the cache's patch table to an ins
 CoreSimulator does, the device gets `SIMULATOR_AUDIO_SETTINGS_PATH` (audiosettings.plist) and
 `SIMULATOR_AUDIO_DEVICES_PLIST_PATH` (com.apple.coresimulator.audio.plist, the device UIDs Apple's
 CoreSimulatorBridge copies into audiosettings.plist); AudioSession resolves `sim_output_device_uid`
-(`BuiltInSpeakerDevice`, a Mac's speaker) to the output device and sets the process volume (`appv`) on it.
+(`BuiltInSpeakerDevice`, a Mac's speaker) to the output device and sets the process volume (`appv`) on it. System
+sounds (`AudioServicesPlaySystemSound` / `PlayAlertSound`, SpringBoard's notification and lock sounds) are played by the
+runtime's own `systemsoundserver-simd` job (on demand, core `boot/jobs.rs`), through its libsimaudio like any process.
 
 ## Debugging, profiling and web inspection
 

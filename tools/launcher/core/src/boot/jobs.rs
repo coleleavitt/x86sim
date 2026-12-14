@@ -176,6 +176,11 @@ const MIN: &str = "com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.s
 // systemsoundserver-simd (tvOS, on demand, pressured exit): AudioToolbox's system sound server, which tvOS's UIKit asks
 // for in every app. Without it each app and test runner printed "[ssc] SSClientIPC.cpp:50 Couldn't connect to system
 // sound server", where Apple's tvOS 27.2 simulator prints nothing (tests/xctest-parity, 2026-11-30).
+// iOS too (the runtime's own job: on demand, pressured exit; it does not start at boot): every system sound plays there,
+// from com.apple.audio.SystemSoundServer-Sim: AudioServicesPlaySystemSound / PlayAlertSound, SpringBoard's notification
+// sounds (ToneLibrary's TLAlertSystemSoundController for a push's or a local notification's "default") and its lock sound.
+// Without the job each call returned with nothing played: a push showed its banner in silence, AudioServicesPlaySystemSound
+// (1007)'s completion came back after ~15 ms, and `x86sim audio record` saw no stream. ~14 MB PSS once a sound has played.
 // akd (iOS, on demand: AuthKit's com.apple.ak.* Mach services): Sign in with Apple. ASAuthorizationAppleIDProvider's
 // request asks it (com.apple.ak.authorizationservices.xpc); without it the request failed at once with
 // ASAuthorizationError 1000 ("Connection init failed at lookup with error 3"), where Apple's 27.2 simulator shows its
@@ -219,7 +224,8 @@ const UI: &str = "com.apple.installcoordinationd com.apple.mobiletimerd com.appl
     com.apple.ScreenTimeAgent com.apple.dmd com.apple.videosubscriptionsd com.apple.managedappdistributiond
     com.apple.shazamd com.apple.backgroundassets.user com.apple.merchantd com.apple.itunescloudd
     com.apple.sensorkitd com.apple.biomed com.apple.WebBookmarks.webbookmarksd com.apple.intelligencecontextd
-    com.apple.akd com.apple.appstored com.apple.eligibilityd com.apple.ShortcutsUI com.apple.ClockAngel";
+    com.apple.akd com.apple.appstored com.apple.eligibilityd com.apple.ShortcutsUI com.apple.ClockAngel
+    com.apple.audio.systemsoundserver-simd";
 // eligibilityd (iOS since xctest-parity, as visionOS below): runs at boot until it has written
 // /var/db/eligibilityd/eligibility.plist (KeepAlive PathState), then exits, as in Apple's simulators. Without the file
 // every app's (and hosted test's) os_eligibility read logged "[library] load_eligibility_plist: Failed to open
@@ -539,6 +545,10 @@ mod tests {
             assert!(list(p, "arm64", "std", false, false).contains(&"com.apple.ShortcutsUI".into()), "{p}");
         }
         assert!(!list("tvos", "arm64-tvos", "std", false, false).contains(&"com.apple.ShortcutsUI".into()));
+        // system sounds, notification sounds: AudioToolbox's system sound server, on iOS as on tvOS
+        for p in ["ios", "tvos"] {
+            assert!(list(p, "arm64", "std", false, false).contains(&"com.apple.audio.systemsoundserver-simd".into()), "{p}");
+        }
     }
 
     /// #308: what the lean feature set leaves out of a boot, and what it keeps on purpose
