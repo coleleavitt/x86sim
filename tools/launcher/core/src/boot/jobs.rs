@@ -195,6 +195,10 @@ const MIN: &str = "com.apple.cfprefsd.xpc.daemon com.apple.cfprefsd.xpc.daemon.s
 // shortcut starts (WFUIPresenterLaunchAngelConnection), and without the job the endpoint was nil: the runner aborted
 // ("This process cannot connect to the view service endpoint.") and an App Shortcut tapped in Shortcuts or Spotlight never
 // ran its intent's perform() ("There was a problem running the shortcut", or nothing at all).
+// ClockAngel (iOS; angel, on demand: RunningBoard starts it when an alarm goes off): the alarm and timer alert UI. At an
+// alarm's time mobiletimerd posts its MTAlarmCategory notification and hands the alert to ClockAngel, which shows it in the
+// system aperture (title, app, Stop). Without the job an app's AlarmKit alarm reached "alerting" at its time and its
+// notification was delivered, but nothing appeared and it could not be stopped.
 const UI: &str = "com.apple.installcoordinationd com.apple.mobiletimerd com.apple.backboardd com.apple.SpringBoard
     com.apple.sleepd com.apple.TextInput.kbd com.apple.FileCoordination com.apple.usernotificationsd
     com.apple.InputUI com.apple.assistantd com.apple.assetsd com.apple.geod com.apple.navd com.apple.Maps.mapssyncd
@@ -216,7 +220,7 @@ const UI: &str = "com.apple.installcoordinationd com.apple.mobiletimerd com.appl
     com.apple.ScreenTimeAgent com.apple.dmd com.apple.videosubscriptionsd com.apple.managedappdistributiond
     com.apple.shazamd com.apple.backgroundassets.user com.apple.merchantd com.apple.itunescloudd
     com.apple.sensorkitd com.apple.biomed com.apple.WebBookmarks.webbookmarksd com.apple.intelligencecontextd
-    com.apple.akd com.apple.appstored com.apple.eligibilityd com.apple.ShortcutsUI";
+    com.apple.akd com.apple.appstored com.apple.eligibilityd com.apple.ShortcutsUI com.apple.ClockAngel";
 // eligibilityd (iOS since xctest-parity, as visionOS below): runs at boot until it has written
 // /var/db/eligibilityd/eligibility.plist (KeepAlive PathState), then exits, as in Apple's simulators. Without the file
 // every app's (and hosted test's) os_eligibility read logged "[library] load_eligibility_plist: Failed to open
