@@ -171,6 +171,7 @@ fn leading(c: &str, a: &[String]) -> bool {
         "documents" | "docs" => not(&["list", "ls", "add", "remove", "rm"]),
         "net" => not(&["capture", "log", "ls", "show", "request", "clear", "mock", "mocks"]),
         "profile" | "debug" => n >= 2 && not(&[]),
+        "alarmkit" => not(&["status", "reset"]),
         "test" | "xctest" => n >= 2 && not(&["fetch-platform"]) && !f.ends_with(".xctestrun"),
         "start" | "stop" | "restart" | "pause" | "resume" => not(&[]),
         "env" => not(&["show", "help"]),
@@ -263,6 +264,7 @@ fn run(c: &str, a: Vec<String>, picked: bool, ring_given: bool) -> Result<Done> 
         }
         "xcresulttool" => ctl(ctl::xcrt::main, a),
         "debug" => ctl(ctl::debug::main, a),
+        "alarmkit" => ctl(ctl::alarmkit::main, a),
         c if SIMCTL.contains(&c) => ctl(ctl::simctl::main, with(c, a)),
         "limits" => match a.first().map(String::as_str) {
             Some("set" | "device" | "check" | "gate" | "release" | "status" | "park" | "unpark" | "keep" | "front" | "cancel") => ctl(ctl::limits::main, a),
@@ -456,6 +458,7 @@ mod tests {
         let l = |c: &str, a: &[&str]| leading(c, &a.iter().map(|s| s.to_string()).collect::<Vec<_>>());
         assert!(l("launch", &["qa", "com.foo"]) && !l("launch", &["com.foo"]) && l("listapps", &["qa"]));
         assert!(l("gpu", &["qa"]) && !l("gpu", &["list"]) && !l("gpu", &["--json"]));
+        assert!(l("alarmkit", &["qa", "status"]) && !l("alarmkit", &["status"]) && !l("alarmkit", &["reset", "com.foo"]));
         assert!(!l("compare", &["base.png", "--json"]) && l("compare", &["qa", "base.png"]));
         assert!(!l("test", &["a.xctestrun", "--json"]) && !l("test", &["--spm"]) && l("test", &["qa", "--spm"]));
         assert!(l("erase", &["qa"]) && !l("pbcopy", &["text"]) && !l("env", &["--dry-run"]) && !l("env", &["show"]));

@@ -299,7 +299,16 @@ DYLD_INTERPOSE(shim_os_signpost_id_generate, os_signpost_id_generate)
 // mobiletimerd's AlarmKit prompt that Apple's refuses, FBServiceClientAuthenticatorErrorDomain 13). Answer as Apple's.
 // (BaseBoard is referenced weakly and looked up at run time: -Wl,-U in mac-build-arm64-shims.sh.)
 extern bool BSPathExistsOnSystemPartition(const void* path) __attribute__((weak_import));
-static bool shim_BSPathExistsOnSystemPartition(const void* path) { (void) path; return false; }
+// X86SIM_ALARMKIT=1 in SpringBoard's environment (X86SIM_JOBENV="com.apple.SpringBoard:X86SIM_ALARMKIT=1") calls
+// through instead, so SpringBoard shows mobiletimerd's AlarmKit prompt as an iPhone does. Opt-in, since Apple's simulator
+// refuses it; AlarmKitCore then keeps the app's answer as denied, and x86sim alarmkit reset forgets it.
+static bool shim_BSPathExistsOnSystemPartition(const void* path)
+{
+	static int alarmkit = -1;
+	if (alarmkit < 0)
+		alarmkit = getenv("X86SIM_ALARMKIT") && strcmp(getenv("X86SIM_ALARMKIT"), "0") != 0;
+	return alarmkit && BSPathExistsOnSystemPartition ? BSPathExistsOnSystemPartition(path) : false;
+}
 DYLD_INTERPOSE(shim_BSPathExistsOnSystemPartition, BSPathExistsOnSystemPartition)
 
 // Diagnostics: log failing sqlite3_open_v2 calls (path, result, message, errno)

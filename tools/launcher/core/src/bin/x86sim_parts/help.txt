@@ -201,6 +201,10 @@ Apps (as xcrun simctl install/uninstall/launch)
                        LLDB on the app: attach to it running, or --launch it stopped before dyld; breakpoints, step,
                        bt all, variables (C / Objective-C; Swift values need swift-lldb), registers, memory
                        (--start / --cmd / --stop: the MCP server's session)
+  alarmkit [PHONE] status | reset BUNDLEID
+                       AlarmKit permissions (mobiletimerd's store). As on Apple's simulator no app gets the prompt; start
+                       the phone with X86SIM_JOBENV="com.apple.SpringBoard:X86SIM_ALARMKIT=1" for an iPhone's behaviour.
+                       reset (phone off): forget an app's earlier answer, so its next request prompts again
   profile [PHONE] BUNDLEID|PID [--secs N] [--out FILE] [--format speedscope|gecko|text] [--period-us N]
                        CPU profile of the app (as Instruments' Time Profiler): top functions by self / total time per
                        thread, and a speedscope or Firefox Profiler file (the translator's sampler, profile.rs)
