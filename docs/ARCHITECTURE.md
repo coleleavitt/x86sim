@@ -43,7 +43,8 @@ small programs in this repo: some run **inside Darling** as simulator binaries (
                                                                   indigohid, pairsimhost, bluetoothsim
                                                         every arm64 process: mldr -> arm64host -> libarm64jit.so (ELF)
                                                                              DYLD_INSERT libsimshim (host/simshim/arm64),
-                                                                             libsimaudio; libsimax / libsimnet on demand
+                                                                             libsimaudio; libsimax / libsimnet / libsimmotion /
+                                                                             libsimcam on demand
 
  mtlvk (linux/mtlvk, Vulkan; one per GPU in use) <== Unix socket + memfds ==  metalhostd (MTLSimImplementation on vkmtl)
  x86sim ctl mdnsresponder   <== dnssd_ipc socket ======     libsystem_dnssd in every process
@@ -52,6 +53,7 @@ small programs in this repo: some run **inside Darling** as simulator binaries (
  hub / x86sim ctl simtouch == simhid.sock ==> host/indigohid == Indigo ==> Apple's SimulatorHID.framework in backboardd
                              (without Xcode's parts: the same ==> x86Sim's drop-in SimulatorHID.framework, host/simhid)
  x86sim ctl simaudio (PipeWire, tap) <== simaudio.sock ==     libsimaudio (host/simaudio) in each process
+ x86sim ctl simcam (ffmpeg)    == simcam.sock ==>           libsimcam (host/simcam) in apps with CMCapture
  launcher core (ax.rs: snapshot, tap, ...) == simax sockets ==> libsimax (host/simax) in every UIKit process
  lldb / x86sim profile == x86sim-dbg-<UDID>-<pid>.sock ==>    libarm64jit's GDB stub and sampler
  launcher core (rwi.rs) == x86sim-rwi-<UDID>.sock ==>         the runtime's webinspectord
@@ -280,7 +282,8 @@ sandboxed). The arm64 build also includes the os_log formatter used by `x86sim l
 libraries where they are wanted: `libsimax` (`X86SIM_AX_DYLIB`) into processes that have UIKit, `libsimnet`
 (`X86SIM_NET_DYLIB`) into a third-party app whose network capture is on, `libsimmotion` (`X86SIM_MOTION_DYLIB`,
 CoreMotion's sensors with the device feature `motion`, [protocols/MOTION.md](protocols/MOTION.md)) into a third-party
-app that has CoreMotion, and `libsimbg` (`X86SIM_BG_DYLIB`, background tasks and content-available pushes on demand
+app that has CoreMotion, `libsimcam` (`X86SIM_CAMERA_DYLIB`, the virtual camera with the device feature `camera`,
+[protocols/CAMERA.md](protocols/CAMERA.md)) into a third-party app that loads CMCapture, and `libsimbg` (`X86SIM_BG_DYLIB`, background tasks and content-available pushes on demand
 with the device feature `bgtask`, [protocols/BGTASK.md](protocols/BGTASK.md)) into a third-party app that has UIKit
 (one table, `shim_applibs`, for these per-feature libraries). With the device feature `arkit` (`X86SIM_ARKIT`) it makes ARKit's world
 tracking run in third-party apps, its camera turned by device motion (`simshim_arkit.c`, [protocols/ARKIT.md](protocols/ARKIT.md)).
@@ -458,6 +461,40 @@ CoreSimulatorBridge copies into audiosettings.plist); AudioSession resolves `sim
 sounds (`AudioServicesPlaySystemSound` / `PlayAlertSound`, SpringBoard's notification and lock sounds) are played by the
 runtime's own `systemsoundserver-simd` job (on demand, core `boot/jobs.rs`), through its libsimaudio like any process.
 
+## Camera: simcam
+
+Apple's simulator has no camera, and its runtime no capture daemon (no mediaserverd or cameracaptured): the simulator's
+CMCapture (`CameraCapture_Sim`) runs AVFoundation's capture classes against two in-process Fig objects, a
+`FigCaptureSourceManager` that hands out one stand-in source without attributes (so AVFCapture lists no device) and a
+`FigCaptureSession` class (`captureSessionSimulator_*`) that never runs. With the device feature `camera` (off by
+default, as Apple's simulator has no camera; `x86sim camera set` / `webcam` turn it on), `host/simcam`
+(`libsimcam.dylib`, dlopened by libsimshim into a third-party app that loads CMCapture) replaces both at that boundary
+and leaves AVFoundation as Apple ships it:
+
+- **Sources**: `-[FigCaptureSourceManager copySourcesWithType:]` returns a back and a front camera, FigCaptureSource
+  objects of its own class whose `Attributes` and `Formats` are CMCapture's own `FigCaptureSourceAttributes` and
+  `FigCaptureSourceVideoFormat` objects made from dictionaries (640x480 to 1920x1440, 420v / 420f, 1-30 fps, a sensor
+  mounted in landscape). AVCaptureDevice, DiscoverySession, formats and presets come from those as on a device; the
+  camera permission is the runtime's own TCC (the prompt, `x86sim privacy grant camera`).
+- **The session**: the simulator session class's vtable entries (found through `FigCaptureSessionCreate`; CMCapture's
+  read-only data, made writable) run a session for a configuration that names these sources, and leave any other to
+  Apple's. They post what AVFCapture waits for on the local CMNotificationCenter: configuration committed and live,
+  started and stopped; a `FigLocalQueue` per video data and metadata sink, which gets each frame as a CMSampleBuffer
+  (AVCaptureVideoDataOutput's and AVCaptureMetadataOutput's `_handleLocalQueueMessage:`); a `CAImageQueue` per preview
+  sink, which AVCaptureVideoPreviewLayer shows; for AVCapturePhotoOutput the capture notifications (will begin, will
+  capture, did capture, still image complete, ready) with the photo's JPEG in an IOSurface. AVFCapture's simulator
+  build has no writer for compressed photos (`-[AVCapturePhoto fileDataRepresentation]` returns nil for a JPEG), so
+  libsimcam returns the JPEG's bytes there.
+- **Frames** come from the host: `x86sim ctl simcam` (core `services/simcam.rs`, a service the boot starts with the
+  feature, idle until a session runs) reads the device's `camera.json` (`x86sim camera set FILE | webcam [DEV] | off`) and runs ffmpeg on
+  an image, a looped video or a V4L2 webcam, at the size and pixel format the session asks for (a video data output's,
+  NV12 or BGRA), turned and mirrored as its connection asks (the capture server's job on a device), and streams raw
+  frames over `simcam.sock` in the phone's sockets dir (`X86SIM_CAMERA_SOCKET`); a slow app skips frames. The scene is drawn as
+  a phone held upright sees it: the landscape sensor's frames show it upright in a portrait preview. A QR reader on the
+  host (rqrr) reads the frames five times a second; its codes reach AVCaptureMetadataOutput as the attachments a
+  device's barcode scanner puts on a sample buffer. With no source set there is no camera, as in Apple's simulator.
+  Loading, the source file and the socket's protocol: [protocols/CAMERA.md](protocols/CAMERA.md).
+
 ## Debugging, profiling and web inspection
 
 The app's arm64 code runs translated, so no debugserver can see it. libarm64jit carries a GDB remote stub
@@ -572,6 +609,7 @@ JIT/AOT caches) are in `$X86SIM_SCRATCH`.
 | DNS | libsystem_dnssd | `/var/run/mDNSResponder` -> the boot's `mDNSResponder` socket | x86sim ctl mdnsresponder |
 | network state | mksimdevice (boot) | plist -> netconfig -> host-configd | configd_sim (SimulatorSupport) |
 | audio | libsimaudio | `simaudio.sock` | x86sim ctl simaudio (PipeWire; its tap: x86sim serve) |
+| camera frames | x86sim ctl simcam (ffmpeg: an image, a video, a webcam) | `simcam.sock` (sockets dir) | libsimcam (AVFoundation's capture classes) |
 | host files | FileProvider | XPC `com.apple.FileProvider.sim2host` | fpsim2host |
 | install app | x86sim install (core apps.rs copies the .app into `data/tmp/x86sim-install`) | `<device>/data/tmp/x86sim-openurl` | openurl job -> InstallCoordination -> installd |
 | open URL/app | x86sim openurl/app | `<device>/data/tmp/x86sim-openurl` | openurl job -> FrontBoard |

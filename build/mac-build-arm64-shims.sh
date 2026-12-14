@@ -4,7 +4,7 @@
 # x86Sim's own SimulatorHID (simhid),
 # metalhostd (+vkmtl), iosurfaced, mtlprobe, openurl, simbridge, netconfig, fpsim2host, nisimhost, bluetoothsim, fseventsd, mmhost, pairsimhost. Output under host/<name>/arm64/ (mksimdevice picks
 # them up).
-# Usage: build/mac-build-arm64-shims.sh [simshim simax simnet simmotion simbg simaudio simfb indigohid simhid metalhostd iosurfaced mtlprobe openurl netconfig fpsim2host nisimhost bluetoothsim fseventsd mmhost pairsimhost simswt xcrt ideagent coremlc simbridge]
+# Usage: build/mac-build-arm64-shims.sh [simshim simax simnet simmotion simbg simcam simaudio simfb indigohid simhid metalhostd iosurfaced mtlprobe openurl netconfig fpsim2host nisimhost bluetoothsim fseventsd mmhost pairsimhost simswt xcrt ideagent coremlc simbridge]
 # Platforms 1: X86SIM_PLATFORM=tvos|watchos builds the same for the tvOS / watchOS simulator (dyld_sim takes only
 # Mach-Os of its own platform) into host/<name>/arm64-tvos|arm64-watchos (default ios: host/<name>/arm64).
 set -e
@@ -63,6 +63,14 @@ simbg)
 	[ -z "$SUF" ] || { echo "simbg: iOS only" >&2; exit 1; }
 	tar cf - -C "$X/host/simbg" simbg.m | build a64bg "$X/host/simbg/arm64/libsimbg.dylib" "$CC \
 		-O1 -Wall -fobjc-arc -dynamiclib -framework Foundation -o libsimbg.dylib simbg.m" ;;
+simcam)
+	# the virtual camera (x86sim camera; docs/protocols/CAMERA.md): libsimshim dlopens it into a third-party app that
+	# loads CMCapture, with the device feature "camera"; frames from the host's x86sim ctl simcam. iOS only, as simmotion
+	[ -z "$SUF" ] || { echo "simcam: iOS only" >&2; exit 1; }
+	tar cf - -C "$X/host/simcam" simcam.m | build a64cam "$X/host/simcam/arm64/libsimcam.dylib" "$CC \
+		-O1 -Wall -Wno-unused-function -Wno-deprecated-declarations -Wno-unguarded-availability-new -fobjc-arc -dynamiclib \
+		-framework Foundation -framework CoreMedia -framework CoreVideo -framework CoreGraphics -framework IOSurface \
+		-framework QuartzCore -framework ImageIO -framework VideoToolbox -o libsimcam.dylib simcam.m" ;;
 simax)
 	# the accessibility reader for agents (snapshot / type; libsimshim dlopens it in processes with UIKit)
 	# WebKit where the platform has it (not tvOS / watchOS); the visionOS / watchOS SDKs with headers are the -xcode ones

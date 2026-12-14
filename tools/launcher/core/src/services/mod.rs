@@ -7,6 +7,7 @@ pub mod mdns;
 pub mod mdnsnet;
 pub mod prefetch;
 pub mod simaudio;
+pub mod simcam;
 
 use std::process::{Child, ExitStatus};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};

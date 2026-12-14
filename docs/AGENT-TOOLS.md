@@ -170,6 +170,9 @@ ARKit has no MCP tool of its own: `feature_set` turns on the device feature `ark
 Bluetooth LE peripherals have no MCP tool: `x86sim bluetooth` ([USAGE.md](USAGE.md#bluetooth)) adds them, sends
 notifications and logs what apps did as JSON lines.
 
+The camera has no MCP tool: `x86sim camera` ([USAGE.md](USAGE.md#camera)) gives a phone's apps a back and a front
+camera showing an image, a looped video or the host's webcam; `status` shows what streams and the QR codes in view.
+
 There is no MCP tool for the Apple Account sign-in: agents never get the user's credentials. `x86sim account` and the
 hub's Settings do that ([BUILDING-APPS.md](BUILDING-APPS.md#apple-account)).
 

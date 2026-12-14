@@ -315,18 +315,19 @@ fn service_of(args: &[String], st: &Path, state: impl FnOnce() -> Option<String>
         ("simaudio", [s]) => socket(s, "simaudio.sock"),
         ("mdnsresponder", [s]) => socket(s, "mDNSResponder"),
         ("fmrelay", [s, _]) => socket(s, "fmrelay.sock"),
+        ("simcam", [s, _]) => socket(s, "simcam.sock"),
         _ => false,
     }
 }
 
-/// Ends the boot's host services of state dir `st` (jetsam, mDNS, simaudio, the FoundationModels relay): every
+/// Ends the boot's host services of state dir `st` (jetsam, mDNS, simaudio, simcam, the FoundationModels relay): every
 /// x86sim-ctl that service_of says is one of them, found by its arguments, pinned before the signal (proc::end_if).
 /// Then their sockets go.
 fn stop_services(st: &Path) {
     for p in Proc::all().filter(|p| p.comm() == "x86sim-ctl") {
         proc::end_if(&p, |p| p.comm() == "x86sim-ctl" && service_of(&p.argv(), st, || p.var("X86SIM_STATE")));
     }
-    for file in ["mDNSResponder", "simaudio-tap.sock"] {
+    for file in ["mDNSResponder", "simaudio-tap.sock", "simcam.sock", "simcam.status"] {
         let _ = std::fs::remove_file(crate::rundir::sockets(st).join(file));
     }
 }
@@ -911,9 +912,10 @@ impl Boot {
     /// The boot's host services: simaudio (Speed 27: the audio devices a Mac's CoreSimulator/coreaudiod provide; its
     /// tap lets x86sim serve play the phone in a browser; X86SIM_AUDIO=1 also plays it on PipeWire and records the host's
     /// microphone), jetsam (Speed 23: reclaims extensions and older background apps RunningBoard keeps suspended, as a
-    /// device's memorystatus does; X86SIM_JETSAM=0 off), mDNSResponder (Speed 26: the host's DNS the simulator's
-    /// libsystem_dnssd talks to; X86SIM_MDNS=0 none), and the FoundationModels relay (X86SIM_FM_RELAY: a Mac with Apple
-    /// Intelligence runs the model, as Apple's simulators run it on theirs)
+    /// device's memorystatus does; X86SIM_JETSAM=0 off), simcam (the virtual camera's frames, with the device feature
+    /// "camera": x86sim camera), mDNSResponder (Speed 26: the host's DNS the simulator's libsystem_dnssd talks to;
+    /// X86SIM_MDNS=0 none), and the FoundationModels relay (X86SIM_FM_RELAY: a Mac with Apple Intelligence runs the
+    /// model, as Apple's simulators run it on theirs)
     fn start_services(&self, st: &Path, prefix: &Path, fm_mac: &str, dev: &Path) {
         let os = |s: &Path| s.as_os_str().to_owned();
         let sk = crate::rundir::sockets(st);
@@ -921,6 +923,10 @@ impl Boot {
         service(&self.cfg, st, "simaudio", &[&*os(Path::new("simaudio")), &os(&sk.join("simaudio.sock"))], &[("X86SIM_AUDIO_PLAYBACK", play)]);
         if self.cfg.var("X86SIM_JETSAM") != "0" {
             service(&self.cfg, st, "jetsam", &["jetsam".as_ref()], &[]);
+        }
+        // the virtual camera's frames (x86sim camera; idle until a capture session runs), with the device feature "camera"
+        if crate::features::load(dev).enabled("camera") {
+            service(&self.cfg, st, "simcam", &["simcam".as_ref(), &os(&crate::camera::socket(st)), dev.as_os_str()], &[]);
         }
         if self.cfg.var("X86SIM_MDNS") != "0" {
             service(&self.cfg, st, "mdnsresponder", &["mdnsresponder".as_ref(), &os(&sk.join("mDNSResponder"))], &[]);
@@ -1331,10 +1337,12 @@ mod tests {
         assert!(!service_of(&jetsam, &other, state));
         assert!(!service_of(&jetsam, &dir, || None));
         assert!(!service_of(&["bin", "ctl", "boot"].map(String::from), &dir, state));
-        for (tool, sock) in [("mdnsresponder", "mDNSResponder"), ("simaudio", "simaudio.sock"), ("fmrelay", "fmrelay.sock")] {
+        for (tool, sock) in [("mdnsresponder", "mDNSResponder"), ("simaudio", "simaudio.sock"), ("fmrelay", "fmrelay.sock"), ("simcam", "simcam.sock")] {
             let mut args = vec!["bin".into(), "ctl".into(), tool.into(), alias.join(sock).display().to_string()];
-            if tool == "fmrelay" {
-                args.push("host".into());
+            match tool {
+                "fmrelay" => args.push("host".into()),
+                "simcam" => args.push("/devices/a64".into()),
+                _ => {}
             }
             assert!(service_of(&args, &other, || None));
             assert!(!service_of(&args, &dir, state));

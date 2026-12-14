@@ -25,6 +25,8 @@ pub mod axreset;
 pub mod axinspect;
 pub mod boot;
 pub mod bootwatch;
+/// The virtual camera (host/simcam): its source (an image, a video, a webcam) and what streams to the phone
+pub mod camera;
 // ---- captures: a device's screen, last seconds, snapshot and logs in one folder (x86sim capture, sim_capture) ----
 pub mod capture;
 pub mod appcache;

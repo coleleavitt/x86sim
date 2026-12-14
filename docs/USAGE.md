@@ -93,6 +93,7 @@ x86sim push com.example.myapp payload.json    # simulated remote notification
 x86sim privacy grant alarmkit com.example.myapp   # as simctl privacy; alarmkit also (Apple's simctl has no such service)
 x86sim location set 48.8584,2.2945            # also: routes and scenarios
 x86sim addmedia photo.jpg clip.mov
+x86sim camera set clip.mp4                    # the virtual camera (device feature "camera"): an image, a looped video
 x86sim log stream --process mobiletimerd --match AlarmKit   # any process's os_log, live (the phone's own log stream)
 x86sim log show --process SpringBoard --last 5m             # what logd stored; --app BUNDLEID, --level debug, --style
 x86sim log stream --app com.example.myapp                   # the app relaunched with its os_log formatted into a file
@@ -213,6 +214,21 @@ the origin turned with the device's attitude, which `x86sim motion set` / `play`
 the phone lies face up, the camera looking down). The camera image is grey; there is no position, planes, anchors or
 raycasts, and the runtime's `ARSCNView` (a stub too) does not follow the camera: apps that draw from the frames
 themselves do. iOS only. How it works: [protocols/ARKIT.md](protocols/ARKIT.md).
+
+### Camera
+
+Apple's simulator has no camera (no `AVCaptureDevice`), and neither has a device here until its `camera` feature is on
+(off by default; the hub's features, `x86sim aot features set camera on`) and it has a source: `x86sim camera [PHONE]
+set FILE` (an image, shown whole, or a video, looped and filling the frame; `--fit` / `--fill` choose) or `x86sim
+camera webcam [/dev/videoN] [--size WxH]` (the host's V4L2 camera) turns the feature on (from the device's next start)
+and sets the source. Third-party apps then see a back and a front camera with the source in view, as a phone held
+upright sees it: preview layers, video data outputs, photos (JPEG) and QR codes (`AVCaptureMetadataOutput`) work as on
+a phone, and the camera permission is the usual prompt (`x86sim privacy grant camera` skips it). `off` takes the
+source away (no camera for apps that look after it; a running session gets black frames), `status` shows the source,
+what streams to the phone and the QR codes in view. A new source applies to running capture sessions within a second;
+apps list cameras once, so an app started while there was no source needs a relaunch. The frames come from ffmpeg on
+the host (install it). `x86sim launch --env X86SIM_CAMERA_LOG=1 BUNDLEID` logs what the camera does in the app on its
+stderr. iOS only. How it works: [protocols/CAMERA.md](protocols/CAMERA.md).
 
 ### Apple TV screen size
 

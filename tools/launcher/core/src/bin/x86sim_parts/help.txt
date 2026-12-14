@@ -217,6 +217,12 @@ Apps (as xcrun simctl install/uninstall/launch)
                        contacts, photos, microphone, motion, reminders, siri, camera, homekit, all; alarmkit
                        (not in all; reset needs BUNDLEID)
   addmedia FILE...     add photos/videos to the Photos library (as simctl addmedia)
+  camera [PHONE] set FILE [--fit|--fill] | webcam [/dev/videoN] [--size WxH] | off | status
+                       a virtual back and front camera for third-party apps (Apple's simulator has none): its frames
+                       are an image (shown whole) or a looped video (filling the frame), or the host's webcam;
+                       AVCaptureSession, the preview layer, video data, photos (JPEG) and QR codes through
+                       AVCaptureMetadataOutput; off: no camera. set / webcam turn on the device's camera feature (off
+                       by default), from its next start
   log stream|show [--process NAME|PID] [--app BUNDLEID] [--match TEXT] [--level info|debug] [--style S] [--last T]
                        the device's os_log as its own `log` prints it (simctl spawn booted log stream|show): every
                        process's messages with subsystem and category; stream live, show what logd stored (--last:

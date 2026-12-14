@@ -30,6 +30,8 @@ png = "0.18"
 openh264 = "0.9"
 jpeg-encoder = "0.7"
 qrcode = { version = "0.14", default-features = false }
+# the virtual camera's QR reader (services/simcam.rs: AVCaptureMetadataOutput's codes, read from the frames on the host)
+rqrr = { version = "0.11", default-features = false }
 sha1_smol = "1"
 # Share audio: Opus (libopus built from source by audiopus_sys and linked statically; tools/launcher/.cargo/config.toml
 # keeps it off the host's pkg-config and lets its CMake build under CMake 4)

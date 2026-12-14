@@ -921,6 +921,13 @@ pub fn make(dev: &Path, jobs: &[String], env: &Env) -> Result<String> {
     if platform == Platform::Ios && crate::features::load(&dev).enabled("arkit") {
         child.put("X86SIM_ARKIT", "1".into());
     }
+    // simcam (the virtual camera in third-party apps that load CMCapture: x86sim camera), dlopened by libsimshim, and
+    // the socket of the boot's frame server (x86sim ctl simcam), with the device feature "camera" (off by default: no
+    // camera, as in Apple's simulator). iOS only
+    if let Some(p) = host("host/simcam/libsimcam.dylib").filter(|_| crate::features::load(&dev).enabled("camera")) {
+        child.put("X86SIM_CAMERA_DYLIB", p);
+        child.put("X86SIM_CAMERA_SOCKET", dv(crate::camera::socket(&state)));
+    }
     let fw = format!("{rt}/System/Library/Frameworks");
     for (k, v) in [
         ("X86SIM_NET_DIR", &dv(data.join("x86sim-net"))),

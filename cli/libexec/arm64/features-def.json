@@ -91,7 +91,11 @@
     {"id": "arkit", "title": "ARKit", "default": false,
      "desc": "ARKit world tracking for apps: a session runs and its camera turns with the phone's motion (x86sim motion). Off: no tracking, as in Apple's simulator.",
      "tech": "libsimshim (simshim_arkit.c) in third-party apps that have ARKit: world, orientation and positional tracking report isSupported, and ARSession delivers 30 frames a second whose camera has the attitude of CMMotionManager's device motion (the motion feature, x86sim motion), at the origin, over a grey image (docs/protocols/ARKIT.md). No process of its own. Off: every configuration is unsupported and a run fails with ARError 100, as in Apple's simulator.",
-     "when": "use"}
+     "when": "use"},
+    {"id": "camera", "title": "Camera", "default": false,
+     "desc": "A back and a front camera for apps, showing an image, a video or the host's webcam (x86sim camera set or webcam, which turns this on). Off: no camera, as in Apple's simulator.",
+     "tech": "host/simcam (libsimcam.dylib), which libsimshim loads into third-party apps that load CMCapture, and the boot's frame server, a host process (x86sim ctl simcam: idle until a capture session runs, 3 MB PSS measured; then ffmpeg on the source set in <device>/camera.json; docs/protocols/CAMERA.md). Off: neither, and apps find no capture device, as in Apple's simulator.",
+     "cost_mb": 3, "when": "boot"}
   ],
   "presets": {
     "full": {},
