@@ -253,6 +253,10 @@ Apps (as xcrun simctl install/uninstall/launch)
                        every output stream mixed) as a 48 kHz stereo WAV, with peak / RMS and the stretches that had
                        sound: an app's sounds checked without listening; --json: the same answer as MCP
                        sim_record_audio. start: in the background until stop (at most --max s, 300); JSON answers
+  haptics [PHONE] launch BUNDLEID [ARGS] | log [--follow] [--json] | clear | path
+                       a virtual haptics device: the app sees haptics hardware (as on an iPhone) and every Core Haptics
+                       pattern it starts (its AHAP) and UIKit impact / notification / selection feedback is logged
+                       (libsimshim X86SIM_HAPTICS, <data>/tmp/x86sim-haptics.jsonl); log prints it readably
   profile [PHONE] BUNDLEID|PID [--secs N] [--out FILE] [--format speedscope|gecko|text] [--period-us N]
                        CPU profile of the app (as Instruments' Time Profiler): top functions by self / total time per
                        thread, and a speedscope or Firefox Profiler file (the translator's sampler, profile.rs)
